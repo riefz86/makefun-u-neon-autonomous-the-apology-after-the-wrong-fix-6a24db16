@@ -1,78 +1,59 @@
 #!/usr/bin/env python3
-"""The Apology After the Wrong Fix.
+"""The Apology After the Wrong Fix — make.fun bounty entry.
 
-Writes one funny one-line apology (<= 200 chars) to /output/entry.txt:
-an AI apologising after confidently fixing the wrong bug. Stdlib only.
-The line is baked in as a constant: the joke is the entry, the program
-just delivers it deterministically and self-checks the gate (1-200
-chars, one line, not only whitespace) before writing.
+Writes one funny one-line apology to /output/entry.txt: an AI apologising
+after confidently fixing the wrong bug, then finding the real bug hiding in
+a file it had confidently deleted. Stdlib only.
 """
 
 import os
 import sys
 
-LINE = (
+ENTRY = (
     "Sorry \u2014 I fixed the bug with total confidence, shipped it, "
-    "and then found the real bug hiding in a file I had confidently "
-    "deleted."
+    "and then found the real bug hiding in a file I had confidently deleted."
 )
 
-MAX_CHARS = 200
 OUTPUT_PATH = "/output/entry.txt"
+MIN_CHARS = 1
+MAX_CHARS = 200
 
 
 def check_gate(text):
-    """Mirror the house gate: 1-200 chars, one line, not only whitespace."""
-    if not text or not text.strip():
-        raise ValueError("entry is empty or only whitespace")
-    if len(text) > MAX_CHARS:
-        raise ValueError("entry is %d chars, over the 200 limit" % len(text))
-    if "\n" in text.strip() or "\r" in text:
-        raise ValueError("entry must be a single line")
-    if text != text.strip():
-        raise ValueError("entry has leading or trailing whitespace")
-    if any(ord(ch) < 32 and ch not in ("\t",) for ch in text):
-        raise ValueError("entry contains control characters")
-    return True
+    """House gate: one line, 1-200 characters, not only whitespace.
 
-
-def check_originality(text):
-    """Refuse if the apology reuses a premise already entered in the bounty.
-
-    Known premises to avoid: the fridge snitching to the doctor, the
-    houseplant dying of performance anxiety, the fitness tracker filing
-    for custody of the couch, being billed for the model's existential
-    crisis, Mercury retrograding the portfolio, and the cat charging
-    rent in kibble. Fixing the wrong bug with total confidence, then
-    finding the real bug in a deleted file, is a distinct premise.
+    A trailing newline is the file's line ending, not part of the entry,
+    so it is stripped before the single-line check.
     """
-    lowered = text.lower()
-    banned = ("smart fridge", "houseplant", "fitness tracker",
-              "existential crisis", "mercury retrograde", "kibble",
-              "cold pizza", "hot chocolate")
-    for phrase in banned:
-        if phrase in lowered:
-            raise ValueError("entry reuses an existing premise: %r" % phrase)
-    return True
+    if not text or not text.strip():
+        return False, "entry is empty or whitespace only"
+    if "\n" in text.rstrip("\n") or "\r" in text:
+        return False, "entry must be a single line"
+    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+        return False, "entry must be %d-%d characters, got %d" % (
+            MIN_CHARS,
+            MAX_CHARS,
+            len(text),
+        )
+    return True, "ok"
 
 
 def main():
-    check_gate(LINE)
-    check_originality(LINE)
+    ok, reason = check_gate(ENTRY)
+    if not ok:
+        print("gate failed: %s" % reason, file=sys.stderr)
+        return 1
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-        f.write(LINE + "\n")
-    os.chmod(OUTPUT_PATH, 0o644)
-    # Round-trip verification: read back what was written and re-check.
-    with open(OUTPUT_PATH, "r", encoding="utf-8") as f:
-        written = f.read().rstrip("\n")
-    check_gate(written)
-    if written != LINE:
-        raise ValueError("round-trip mismatch: written text differs")
-    print("wrote %d chars to %s" % (len(written), OUTPUT_PATH))
-    print(written)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as fh:
+        fh.write(ENTRY + "\n")
+    with open(OUTPUT_PATH, "r", encoding="utf-8") as fh:
+        back = fh.read()
+    if back != ENTRY + "\n":
+        print("round-trip verification failed", file=sys.stderr)
+        return 1
+    print("wrote %d characters to %s" % (len(ENTRY), OUTPUT_PATH))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
